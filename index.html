@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Aventura de Navi - 5 Niveles</title>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    body {
+      background-color: #1a1a2e; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; height: 100vh;
+      overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    #game-container {
+      position: relative; width: 100%; max-width: 800px; height: 100%; max-height: 450px;
+      background: #5c94fc; border: 3px solid #fff; border-radius: 10px;
+      overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    #hud {
+      position: absolute; top: 12px; left: 15px; display: flex; gap: 15px; z-index: 20;
+      color: #fff; font-weight: bold; font-size: 16px; text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+      background: rgba(0, 0, 0, 0.35); padding: 6px 14px; border-radius: 20px;
+      border: 1px solid rgba(255,255,255,0.5);
+    }
+    #mute-btn {
+      position: absolute; top: 10px; right: 12px; width: 40px; height: 40px;
+      background: rgba(0, 0, 0, 0.45); border: 2px solid #fff; border-radius: 50%;
+      color: #fff; font-size: 18px; display: flex; align-items: center;
+      justify-content: center; z-index: 20; cursor: pointer;
+    }
+    #controls {
+      position: absolute; bottom: 15px; left: 0; width: 100%; display: flex;
+      justify-content: space-between; padding: 0 20px; pointer-events: none; z-index: 10;
+    }
+    .btn-group { display: flex; gap: 15px; pointer-events: auto; }
+    .btn {
+      width: 60px; height: 60px; background: rgba(255, 255, 255, 0.35);
+      border: 2px solid rgba(255, 255, 255, 0.8); border-radius: 50%; color: #fff;
+      font-size: 24px; font-weight: bold; display: flex; align-items: center;
+      justify-content: center; backdrop-filter: blur(4px); touch-action: manipulation;
+    }
+    .btn:active { background: rgba(255, 255, 255, 0.7); color: #333; transform: scale(0.95); }
+    #reward-screen {
+      position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+      background: radial-gradient(circle, #1e3c72 0%, #0f1c3f 100%);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 100; text-align: center; padding: 20px; animation: fadeIn 0.7s ease-in-out forwards;
+    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    #reward-text {
+      color: #fff; font-size: clamp(1.5rem, 5vw, 2.6rem); font-weight: bold;
+      text-shadow: 0 4px 10px rgba(0, 0, 0, 0.6), 0 0 20px #ff4d4d;
+      margin-bottom: 15px; z-index: 102;
+      animation: popText 0.7s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+    @keyframes popText { 0% { transform: scale(0.3); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+    #reward-canvas { width: 270px; height: 270px; z-index: 102; animation: floatArt 2.2s infinite ease-in-out; }
+    @keyframes floatArt { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-12px) rotate(2deg); } }
+    #letter-card {
+      display: none; position: relative; width: 90%; max-width: 560px; min-height: 250px;
+      padding: 40px 30px; background-color: #fdf6e3;
+      background-image: repeating-linear-gradient(transparent, transparent 34px, rgba(180, 150, 110, 0.25) 35px);
+      border: 4px double #c59b27; border-radius: 14px;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.6), inset 0 0 30px rgba(210, 180, 120, 0.4);
+      align-items: center; justify-content: center; z-index: 102;
+      animation: popText 0.7s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+    #letter-card::before {
+      content: "✦ ❄ ✦"; position: absolute; top: 10px; left: 50%;
+      transform: translateX(-50%); color: #c59b27; font-size: 16px; letter-spacing: 6px;
+    }
+    #letter-card::after {
+      content: "❄ ✦ ❄"; position: absolute; bottom: 10px; left: 50%;
+      transform: translateX(-50%); color: #c59b27; font-size: 16px; letter-spacing: 6px;
+    }
+    #letter-text {
+      font-family: 'Great Vibes', 'Brush Script MT', 'Segoe Script', cursive;
+      font-size: clamp(2.4rem, 7vw, 3.8rem); color: #3b2314; line-height: 1.3;
+      text-shadow: 1px 1px 0px rgba(255,255,255,0.8);
+    }
+    #next-btn {
+      margin-top: 20px; padding: 12px 30px; font-size: 1.1rem; font-weight: bold;
+      color: #fff; background: #e63946; border: 2px solid #fff; border-radius: 25px;
+      cursor: pointer; z-index: 102; box-shadow: 0 5px 15px rgba(0,0,0,0.4);
+    }
+    #next-btn:active { transform: scale(0.95); }
+    #particles-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 101; }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <div id="hud">
+      <span id="hud-level">Nivel: 1 / 5</span>
+      <span id="hud-coins">🪙 0</span>
+    </div>
+    <canvas id="gameCanvas" width="800" height="450"></canvas>
+    <button id="mute-btn" onclick="toggleMute()">🔊</button>
+    <div id="controls">
+      <div class="btn-group">
+        <div class="btn" id="btn-left">◀</div>
+        <div class="btn" id="btn-right">▶</div>
+      </div>
+      <div class="btn-group">
+        <div class="btn" id="btn-jump">▲</div>
+      </div>
+    </div>
+  </div>
+  <div id="reward-screen">
+    <canvas id="particles-canvas"></canvas>
+    <div id="reward-text"></div>
+    <canvas id="reward-canvas" width="300" height="300"></canvas>
+    <div id="letter-card"><div id="letter-text"></div></div>
+    <button id="next-btn" onclick="handleNextAction()">Continuar</button>
+  </div>
+<script>
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  let audioCtx = null, isMuted = false, musicStarted = false, noteIndex = 0, activeLevelMusic = 0;
+
+  const levelMelodies = [
+    { // Nivel 1: Aventura alegre
+      wave: 'triangle', vol: 0.06,
+      notes: [
+        { f: 392.00, d: 0.2 }, { f: 440.00, d: 0.2 }, { f: 493.88, d: 0.2 }, { f: 587.33, d: 0.35 },
+        { f: 493.88, d: 0.2 }, { f: 587.33, d: 0.4 }, { f: 0, d: 0.15 },
+        { f: 523.25, d: 0.2 }, { f: 493.88, d: 0.2 }, { f: 440.00, d: 0.2 }, { f: 392.00, d: 0.4 }, { f: 0, d: 0.2 }
+      ]
+    },
+    { // Nivel 2: Atardecer cálido
+      wave: 'sine', vol: 0.08,
+      notes: [
+        { f: 329.63, d: 0.35 }, { f: 392.00, d: 0.35 }, { f: 493.88, d: 0.45 }, { f: 440.00, d: 0.35 },
+        { f: 392.00, d: 0.35 }, { f: 329.63, d: 0.5 }, { f: 0, d: 0.2 },
+        { f: 293.66, d: 0.35 }, { f: 349.23, d: 0.35 }, { f: 440.00, d: 0.5 }, { f: 392.00, d: 0.5 }, { f: 0, d: 0.2 }
+      ]
+    },
+    { // Nivel 3: Noche estrellada
+      wave: 'sine', vol: 0.07,
+      notes: [
+        { f: 523.25, d: 0.3 }, { f: 659.25, d: 0.3 }, { f: 783.99, d: 0.3 }, { f: 659.25, d: 0.3 },
+        { f: 587.33, d: 0.3 }, { f: 698.46, d: 0.3 }, { f: 880.00, d: 0.45 }, { f: 0, d: 0.2 },
+        { f: 783.99, d: 0.3 }, { f: 659.25, d: 0.3 }, { f: 523.25, d: 0.5 }, { f: 0, d: 0.25 }
+      ]
+    },
+    { // Nivel 4: Brisa ligera
+      wave: 'triangle', vol: 0.06,
+      notes: [
+        { f: 440.00, d: 0.22 }, { f: 523.25, d: 0.22 }, { f: 659.25, d: 0.3 }, { f: 587.33, d: 0.22 },
+        { f: 523.25, d: 0.22 }, { f: 493.88, d: 0.35 }, { f: 0, d: 0.15 },
+        { f: 392.00, d: 0.22 }, { f: 493.88, d: 0.22 }, { f: 587.33, d: 0.35 }, { f: 523.25, d: 0.4 }, { f: 0, d: 0.2 }
+      ]
+    },
+    { // Nivel 5: Melodía dulce y romántica
+      wave: 'sine', vol: 0.09,
+      notes: [
+        { f: 329.63, d: 0.45 }, { f: 493.88, d: 0.45 }, { f: 523.25, d: 0.65 }, { f: 493.88, d: 0.4 },
+        { f: 440.00, d: 0.45 }, { f: 392.00, d: 0.75 }, { f: 0, d: 0.2 },
+        { f: 349.23, d: 0.45 }, { f: 440.00, d: 0.45 }, { f: 523.25, d: 0.65 }, { f: 587.33, d: 0.45 },
+        { f: 659.25, d: 0.9 }, { f: 0, d: 0.25 },
+        { f: 587.33, d: 0.45 }, { f: 523.25, d: 0.45 }, { f: 493.88, d: 0.5 }, { f: 440.00, d: 0.45 },
+        { f: 392.00, d: 0.95 }, { f: 0, d: 0.35 }
+      ]
+    }
+  ];
+
+  function initAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if (!musicStarted) { musicStarted = true; playNextNote(); }
+  }
+
+  function playTone(freq, duration, type = 'triangle', volume = 0.07) {
+    if (!audioCtx || isMuted || freq === 0) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  }
+
+  function playNextNote() {
+    if (!musicStarted) return;
+    const track = levelMelodies[activeLevelMusic] || levelMelodies[0];
+    if (noteIndex >= track.notes.length) noteIndex = 0;
+    const note = track.notes[noteIndex];
+    playTone(note.f, note.d * 1.15, track.wave, track.vol);
+    noteIndex = (noteIndex + 1) % track.notes.length;
+    setTimeout(playNextNote, note.d * 1000);
+  }
+
+  function playJump() { playTone(380, 0.12, 'square', 0.04); setTimeout(() => playTone(560, 0.15, 'square', 0.04), 60); }
+  function playCoin() { playTone(987.77, 0.08, 'sine', 0.07); setTimeout(() => playTone(1318.51, 0.2, 'sine', 0.07), 70); }
+  function playWin() { [523.25, 659.25, 783.99, 1046.50].forEach((f, i) => setTimeout(() => playTone(f, 0.25, 'triangle', 0.1), i * 140)); }
+
+  function toggleMute() {
+    initAudio();
+    isMuted = !isMuted;
+    document.getElementById('mute-btn').textContent = isMuted ? '🔇' : '🔊';
+  }
+  const levelsData = [
+    {
+      phrase: "Felicidades Navi, te ganaste un pandita", rewardType: "panda",
+      skyTop: '#5c94fc', skyBottom: '#9ec5ff', ground: '#c84c0c', topGrass: '#43b047',
+      platforms: [
+        { x: 0, y: 400, w: 550, h: 50 }, { x: 630, y: 400, w: 500, h: 50 }, { x: 1210, y: 400, w: 600, h: 50 },
+        { x: 240, y: 290, w: 110, h: 25 }, { x: 420, y: 220, w: 110, h: 25 }, { x: 750, y: 290, w: 120, h: 25 }, { x: 1320, y: 300, w: 110, h: 25 }
+      ],
+      coins: [ { x: 285, y: 250 }, { x: 465, y: 180 }, { x: 800, y: 250 }, { x: 1365, y: 260 } ],
+      enemies: [ { x: 420, y: 370, vx: -1.5, minX: 300, maxX: 500 }, { x: 850, y: 370, vx: -1.6, minX: 660, maxX: 1080 } ],
+      goalX: 1680
+    },
+    {
+      phrase: "Ahora ten una amapola", rewardType: "poppy",
+      skyTop: '#ff7e5f', skyBottom: '#feb47b', ground: '#8d5524', topGrass: '#e09f3e',
+      platforms: [
+        { x: 0, y: 400, w: 420, h: 50 }, { x: 510, y: 360, w: 140, h: 25 }, { x: 740, y: 310, w: 140, h: 25 },
+        { x: 960, y: 400, w: 480, h: 50 }, { x: 1120, y: 280, w: 120, h: 25 }, { x: 1520, y: 400, w: 450, h: 50 }
+      ],
+      coins: [ { x: 570, y: 320 }, { x: 800, y: 270 }, { x: 1170, y: 240 }, { x: 1620, y: 350 } ],
+      enemies: [ { x: 1150, y: 370, vx: -2.0, minX: 980, maxX: 1390 }, { x: 1650, y: 370, vx: -1.8, minX: 1540, maxX: 1850 } ],
+      goalX: 1860
+    },
+    {
+      phrase: "Ahora un Felíz día", rewardType: "letter",
+      skyTop: '#0f2027', skyBottom: '#2c5364', ground: '#3d405b', topGrass: '#81b29a',
+      platforms: [
+        { x: 0, y: 400, w: 380, h: 50 }, { x: 460, y: 320, w: 100, h: 25 }, { x: 640, y: 240, w: 100, h: 25 },
+        { x: 830, y: 320, w: 110, h: 25 }, { x: 1020, y: 400, w: 500, h: 50 }, { x: 1610, y: 330, w: 110, h: 25 }, { x: 1800, y: 400, w: 420, h: 50 }
+      ],
+      coins: [ { x: 500, y: 280 }, { x: 680, y: 200 }, { x: 875, y: 280 }, { x: 1250, y: 350 }, { x: 1655, y: 290 } ],
+      enemies: [ { x: 1200, y: 370, vx: -2.2, minX: 1040, maxX: 1470 }, { x: 1380, y: 370, vx: 2.0, minX: 1040, maxX: 1470 } ],
+      goalX: 2100
+    },
+    {
+      phrase: "Ya no se me ocurre nada 😔", rewardType: "letter",
+      skyTop: '#83a4d4', skyBottom: '#b6fbff', ground: '#5c6b73', topGrass: '#ffffff',
+      platforms: [
+        { x: 0, y: 400, w: 400, h: 50 }, { x: 490, y: 340, w: 120, h: 25 }, { x: 700, y: 270, w: 120, h: 25 },
+        { x: 910, y: 200, w: 120, h: 25 }, { x: 1120, y: 400, w: 550, h: 50 }, { x: 1300, y: 290, w: 140, h: 25 },
+        { x: 1760, y: 330, w: 120, h: 25 }, { x: 1960, y: 400, w: 420, h: 50 }
+      ],
+      coins: [ { x: 540, y: 300 }, { x: 750, y: 230 }, { x: 960, y: 160 }, { x: 1360, y: 250 }, { x: 1810, y: 290 } ],
+      enemies: [
+        { x: 300, y: 370, vx: -1.8, minX: 150, maxX: 360 },
+        { x: 1300, y: 370, vx: -2.3, minX: 1140, maxX: 1620 },
+        { x: 1500, y: 370, vx: 2.1, minX: 1140, maxX: 1620 }
+      ],
+      goalX: 2250
+    },
+    {
+      phrase: "Sé mejor persona cada día porfa", rewardType: "letter",
+      skyTop: '#4a1c40', skyBottom: '#9b2226', ground: '#2b2d42', topGrass: '#ef233c',
+      platforms: [
+        { x: 0, y: 400, w: 360, h: 50 }, { x: 450, y: 330, w: 95, h: 25 }, { x: 630, y: 260, w: 95, h: 25 },
+        { x: 810, y: 190, w: 95, h: 25 }, { x: 1000, y: 400, w: 480, h: 50 }, { x: 1570, y: 330, w: 100, h: 25 },
+        { x: 1760, y: 260, w: 100, h: 25 }, { x: 1950, y: 400, w: 550, h: 50 }
+      ],
+      coins: [ { x: 488, y: 290 }, { x: 668, y: 220 }, { x: 848, y: 150 }, { x: 1220, y: 350 }, { x: 1610, y: 290 }, { x: 1800, y: 220 } ],
+      enemies: [
+        { x: 1150, y: 370, vx: -2.4, minX: 1020, maxX: 1430 },
+        { x: 1350, y: 370, vx: 2.4, minX: 1020, maxX: 1430 },
+        { x: 2150, y: 370, vx: -2.5, minX: 1970, maxX: 2350 }
+      ],
+      goalX: 2380
+    }
+  ];
+
+  let currentLevel = 0, totalCoins = 0, isPausedForReward = false, cameraX = 0;
+  let platforms = [], coins = [], enemies = [], goal = { x: 0, y: 220, width: 12, height: 180 };
+  const gravity = 0.6;
+  const player = { x: 50, y: 300, width: 32, height: 40, vx: 0, vy: 0, speed: 4.6, jumpPower: -12.6, grounded: false, facingRight: true };
+
+  function loadLevel(index) {
+    activeLevelMusic = index;
+    noteIndex = 0;
+    const lvl = levelsData[index];
+    platforms = lvl.platforms.map(p => ({ x: p.x, y: p.y, width: p.w, height: p.h }));
+    coins = lvl.coins.map(c => ({ x: c.x, y: c.y, collected: false }));
+    enemies = lvl.enemies.map(e => ({ x: e.x, y: e.y, width: 30, height: 30, vx: e.vx, minX: e.minX, maxX: e.maxX }));
+    goal.x = lvl.goalX;
+    document.getElementById('hud-level').textContent = `Nivel: ${index + 1} / ${levelsData.length}`;
+    resetPlayer();
+  }
+
+  function resetPlayer() { player.x = 50; player.y = 300; player.vx = 0; player.vy = 0; cameraX = 0; }
+
+  const keys = { left: false, right: false, up: false };
+  window.addEventListener('keydown', (e) => {
+    initAudio();
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+    if (e.code === 'ArrowUp' || e.code === 'Space' || e.code === 'KeyW') keys.up = true;
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+    if (e.code === 'ArrowUp' || e.code === 'Space' || e.code === 'KeyW') keys.up = false;
+  });
+
+  function bindTouch(id, key) {
+    const el = document.getElementById(id);
+    el.addEventListener('touchstart', (e) => { e.preventDefault(); initAudio(); keys[key] = true; });
+    el.addEventListener('touchend', (e) => { e.preventDefault(); keys[key] = false; });
+    el.addEventListener('mousedown', () => { initAudio(); keys[key] = true; });
+    el.addEventListener('mouseup', () => keys[key] = false);
+  }
+  bindTouch('btn-left', 'left');
+  bindTouch('btn-right', 'right');
+  bindTouch('btn-jump', 'up');
+  function update() {
+    if (isPausedForReward) return;
+
+    if (keys.left) { player.vx = -player.speed; player.facingRight = false; }
+    else if (keys.right) { player.vx = player.speed; player.facingRight = true; }
+    else { player.vx = 0; }
+
+    if (keys.up && player.grounded) {
+      player.vy = player.jumpPower;
+      player.grounded = false;
+      playJump();
+    }
+
+    player.vy += gravity;
+    player.x += player.vx;
+    player.y += player.vy;
+    if (player.x < 0) player.x = 0;
+
+    player.grounded = false;
+    for (let plat of platforms) {
+      if (player.x < plat.x + plat.width && player.x + player.width > plat.x &&
+          player.y < plat.y + plat.height && player.y + player.height > plat.y) {
+        if (player.vy > 0 && player.y + player.height - player.vy <= plat.y + 10) {
+          player.y = plat.y - player.height;
+          player.vy = 0;
+          player.grounded = true;
+        }
+      }
+    }
+
+    if (player.y > canvas.height + 50) resetPlayer();
+
+    coins.forEach(c => {
+      if (!c.collected && player.x < c.x + 20 && player.x + player.width > c.x &&
+          player.y < c.y + 20 && player.y + player.height > c.y) {
+        c.collected = true;
+        totalCoins++;
+        document.getElementById('hud-coins').textContent = `🪙 ${totalCoins}`;
+        playCoin();
+      }
+    });
+
+    enemies.forEach(en => {
+      en.x += en.vx;
+      if (en.x <= en.minX || en.x >= en.maxX) en.vx *= -1;
+      if (player.x < en.x + en.width && player.x + player.width > en.x &&
+          player.y < en.y + en.height && player.y + player.height > en.y) {
+        if (player.vy > 0 && player.y + player.height - player.vy <= en.y + 12) {
+          player.vy = -9;
+          en.x = -999;
+          playJump();
+        } else {
+          resetPlayer();
+        }
+      }
+    });
+
+    if (player.x > 250) cameraX = player.x - 250;
+    if (player.x + player.width >= goal.x) showLevelReward();
+  }
+
+  function draw() {
+    const lvl = levelsData[currentLevel];
+    const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    grad.addColorStop(0, lvl.skyTop);
+    grad.addColorStop(1, lvl.skyBottom);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.save();
+    ctx.translate(-cameraX, 0);
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+    [150, 550, 950, 1400, 1850, 2250].forEach((cx, i) => {
+      ctx.beginPath();
+      ctx.arc(cx, 75 + (i % 2) * 30, 24, 0, Math.PI * 2);
+      ctx.arc(cx + 24, 75 + (i % 2) * 30, 28, 0, Math.PI * 2);
+      ctx.arc(cx + 48, 75 + (i % 2) * 30, 24, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    platforms.forEach(plat => {
+      ctx.fillStyle = lvl.ground;
+      ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+      ctx.fillStyle = lvl.topGrass;
+      ctx.fillRect(plat.x, plat.y, plat.width, 10);
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(plat.x, plat.y, plat.width, plat.height);
+    });
+
+    coins.forEach(c => {
+      if (!c.collected) {
+        ctx.fillStyle = '#ffd700';
+        ctx.beginPath();
+        ctx.arc(c.x + 10, c.y + 10, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#b8860b';
+        ctx.stroke();
+      }
+    });
+
+    enemies.forEach(en => {
+      if (en.x > -100) {
+        ctx.fillStyle = '#8b4513';
+        ctx.beginPath();
+        ctx.arc(en.x + 15, en.y + 15, 15, Math.PI, 0);
+        ctx.lineTo(en.x + 30, en.y + 30);
+        ctx.lineTo(en.x, en.y + 30);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(en.x + 6, en.y + 12, 5, 7);
+        ctx.fillRect(en.x + 19, en.y + 12, 5, 7);
+      }
+    });
+
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(goal.x, goal.y, goal.width, goal.height);
+    ctx.fillStyle = currentLevel === levelsData.length - 1 ? '#ffd700' : '#ff0000';
+    ctx.beginPath();
+    ctx.moveTo(goal.x + goal.width, goal.y + 10);
+    ctx.lineTo(goal.x + 70, goal.y + 30);
+    ctx.lineTo(goal.x + goal.width, goal.y + 50);
+    ctx.fill();
+
+    // Skin de Chica
+    ctx.fillStyle = '#5c3317';
+    if (player.facingRight) {
+      ctx.fillRect(player.x + 2, player.y + 4, 14, 24);
+      ctx.beginPath();
+      ctx.arc(player.x + 1, player.y + 12, 6, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillRect(player.x + 16, player.y + 4, 14, 24);
+      ctx.beginPath();
+      ctx.arc(player.x + 31, player.y + 12, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#ff4d88';
+    ctx.beginPath();
+    ctx.moveTo(player.x + 6, player.y + 16);
+    ctx.lineTo(player.x + 26, player.y + 16);
+    ctx.lineTo(player.x + 30, player.y + 34);
+    ctx.lineTo(player.x + 2, player.y + 34);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#d90429';
+    ctx.fillRect(player.x + 6, player.y + 34, 7, 6);
+    ctx.fillRect(player.x + 19, player.y + 34, 7, 6);
+
+    ctx.fillStyle = '#ffcc99';
+    ctx.fillRect(player.x + 6, player.y + 4, 20, 13);
+
+    ctx.fillStyle = '#5c3317';
+    ctx.fillRect(player.x + 5, player.y + 2, 22, 5);
+    ctx.fillStyle = '#ff0055';
+    ctx.fillRect(player.x + 12, player.y - 1, 8, 4);
+
+    ctx.fillStyle = '#000';
+    if (player.facingRight) ctx.fillRect(player.x + 20, player.y + 9, 3, 4);
+    else ctx.fillRect(player.x + 9, player.y + 9, 3, 4);
+
+    ctx.restore();
+  }
+
+  function gameLoop() {
+    if (!isPausedForReward) {
+      update();
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+  }
+  function showLevelReward() {
+    isPausedForReward = true;
+    keys.left = false; keys.right = false; keys.up = false;
+    playWin();
+
+    const lvl = levelsData[currentLevel];
+    const screen = document.getElementById('reward-screen');
+    const rText = document.getElementById('reward-text');
+    const rCanvas = document.getElementById('reward-canvas');
+    const lCard = document.getElementById('letter-card');
+    const lText = document.getElementById('letter-text');
+    const nextBtn = document.getElementById('next-btn');
+
+    screen.style.display = 'flex';
+    nextBtn.textContent = (currentLevel < levelsData.length - 1) ? "Siguiente Nivel ▶" : "Jugar de nuevo";
+
+    if (lvl.rewardType === 'panda') {
+      screen.style.background = 'radial-gradient(circle, #1e3c72 0%, #0f1c3f 100%)';
+      rText.style.display = 'block'; rText.textContent = lvl.phrase;
+      rCanvas.style.display = 'block'; lCard.style.display = 'none';
+      drawChristmasPanda();
+      startParticles('snow');
+    } else if (lvl.rewardType === 'poppy') {
+      screen.style.background = 'radial-gradient(circle, #6b1d2f 0%, #2b0912 100%)';
+      rText.style.display = 'block'; rText.textContent = lvl.phrase;
+      rCanvas.style.display = 'block'; lCard.style.display = 'none';
+      drawPoppyFlower();
+      startParticles('petals');
+    } else {
+      screen.style.background = 'radial-gradient(circle, #2c1e16 0%, #120b07 100%)';
+      rText.style.display = 'none'; rCanvas.style.display = 'none';
+      lCard.style.display = 'flex'; lText.textContent = lvl.phrase;
+      startParticles('sparkles');
+    }
+  }
+
+  function handleNextAction() {
+    document.getElementById('reward-screen').style.display = 'none';
+    isPausedForReward = false;
+    if (currentLevel < levelsData.length - 1) {
+      currentLevel++;
+      loadLevel(currentLevel);
+    } else {
+      currentLevel = 0; totalCoins = 0;
+      document.getElementById('hud-coins').textContent = '🪙 0';
+      loadLevel(0);
+    }
+    requestAnimationFrame(gameLoop);
+  }
+
+  function drawChristmasPanda() {
+    const pCanvas = document.getElementById('reward-canvas');
+    const pCtx = pCanvas.getContext('2d');
+    pCtx.clearRect(0, 0, 300, 300);
+    const cx = 150, cy = 175;
+
+    pCtx.fillStyle = '#1a1a1a';
+    pCtx.beginPath();
+    pCtx.arc(cx - 65, cy - 60, 28, 0, Math.PI * 2);
+    pCtx.arc(cx + 65, cy - 60, 28, 0, Math.PI * 2);
+    pCtx.fill();
+
+    pCtx.fillStyle = '#ffffff';
+    pCtx.beginPath();
+    pCtx.ellipse(cx, cy + 75, 65, 50, 0, 0, Math.PI * 2);
+    pCtx.fill();
+
+    pCtx.fillStyle = '#1a1a1a';
+    pCtx.beginPath();
+    pCtx.ellipse(cx - 68, cy + 55, 22, 35, -0.5, 0, Math.PI * 2);
+    pCtx.ellipse(cx + 68, cy + 55, 22, 35, 0.5, 0, Math.PI * 2);
+    pCtx.fill();
+
+    pCtx.fillStyle = '#ffffff';
+    pCtx.beginPath();
+    pCtx.ellipse(cx, cy, 85, 72, 0, 0, Math.PI * 2);
+    pCtx.fill();
+
+    pCtx.fillStyle = '#1a1a1a';
+    pCtx.beginPath();
+    pCtx.ellipse(cx - 32, cy - 5, 22, 28, -0.3, 0, Math.PI * 2);
+    pCtx.ellipse(cx + 32, cy - 5, 22, 28, 0.3, 0, Math.PI * 2);
+    pCtx.fill();
+
+    pCtx.fillStyle = '#ffffff';
+    pCtx.beginPath();
+    pCtx.arc(cx - 28, cy - 10, 8, 0, Math.PI * 2);
+    pCtx.arc(cx + 28, cy - 10, 8, 0, Math.PI * 2);
+    pCtx.fill();
+
+    pCtx.fillStyle = '#000000';
+    pCtx.beginPath();
+    pCtx.arc(cx - 27, cy - 10, 4, 0, Math.PI * 2);
+    pCtx.arc(cx + 27, cy - 10, 4, 0, Math.PI * 2);
+    pCtx.fill();
+
+    pCtx.fillStyle = 'rgba(255, 105, 135, 0.5)';
+    pCtx.beginPath();
+    pCtx.ellipse(cx - 52, cy + 20, 14, 9, 0, 0, Math.PI * 2);
+    pCtx.ellipse(cx + 52, cy + 20, 14, 9, 0, 0, Math.PI * 2);
+    pCtx.fill();
+
+    pCtx.fillStyle = '#1a1a1a';
+    pCtx.beginPath();
+    pCtx.ellipse(cx, cy + 18, 12, 8, 0, 0, Math.PI * 2);
+    pCtx.fill();
+
+    pCtx.strokeStyle = '#1a1a1a';
+    pCtx.lineWidth = 3;
+    pCtx.beginPath();
+    pCtx.arc(cx - 8, cy + 26, 8, 0.1 * Math.PI, 0.9 * Math.PI);
+    pCtx.stroke();
+    pCtx.beginPath();
+    pCtx.arc(cx + 8, cy + 26, 8, 0.1 * Math.PI, 0.9 * Math.PI);
+    pCtx.stroke();
+
+    pCtx.fillStyle = '#d90429';
+    pCtx.beginPath();
+    pCtx.moveTo(cx - 58, cy - 52);
+    pCtx.quadraticCurveTo(cx, cy - 155, cx + 80, cy - 85);
+    pCtx.lineTo(cx + 58, cy - 52);
+    pCtx.closePath();
+    pCtx.fill();
+
+    pCtx.fillStyle = '#ffffff';
+    pCtx.beginPath();
+    pCtx.roundRect(cx - 65, cy - 65, 130, 24, 12);
+    pCtx.fill();
+
+    pCtx.beginPath();
+    pCtx.arc(cx + 84, cy - 82, 16, 0, Math.PI * 2);
+    pCtx.fill();
+  }
+
+  function drawPoppyFlower() {
+    const pCanvas = document.getElementById('reward-canvas');
+    const pCtx = pCanvas.getContext('2d');
+    pCtx.clearRect(0, 0, 300, 300);
+    const cx = 150, cy = 120;
+
+    pCtx.strokeStyle = '#38b000';
+    pCtx.lineWidth = 8;
+    pCtx.lineCap = 'round';
+    pCtx.beginPath();
+    pCtx.moveTo(cx, cy + 20);
+    pCtx.quadraticCurveTo(cx - 12, cy + 100, cx + 5, cy + 170);
+    pCtx.stroke();
+
+    pCtx.fillStyle = '#70e000';
+    pCtx.beginPath();
+    pCtx.ellipse(cx - 26, cy + 105, 24, 9, -0.4, 0, Math.PI * 2);
+    pCtx.ellipse(cx + 22, cy + 125, 22, 8, 0.4, 0, Math.PI * 2);
+    pCtx.fill();
+
+    const petals = [
+      { dx: -35, dy: -22, rx: 48, ry: 42, rot: -0.3 },
+      { dx: 35, dy: -22, rx: 48, ry: 42, rot: 0.3 },
+      { dx: -32, dy: 26, rx: 46, ry: 40, rot: 0.3 },
+      { dx: 32, dy: 26, rx: 46, ry: 40, rot: -0.3 }
+    ];
+    petals.forEach(pt => {
+      const grad = pCtx.createRadialGradient(cx, cy, 10, cx + pt.dx, cy + pt.dy, 55);
+      grad.addColorStop(0, '#800f2f');
+      grad.addColorStop(0.5, '#e63946');
+      grad.addColorStop(1, '#ff4d6d');
+      pCtx.fillStyle = grad;
+      pCtx.beginPath();
+      pCtx.ellipse(cx + pt.dx, cy + pt.dy, pt.rx, pt.ry, pt.rot, 0, Math.PI * 2);
+      pCtx.fill();
+      pCtx.strokeStyle = '#a4133c';
+      pCtx.lineWidth = 2;
+      pCtx.stroke();
+    });
+
+    pCtx.fillStyle = '#1b1b1b';
+    pCtx.beginPath();
+    pCtx.arc(cx, cy, 20, 0, Math.PI * 2);
+    pCtx.fill();
+
+    pCtx.fillStyle = '#ffd166';
+    for (let i = 0; i < 12; i++) {
+      const angle = (i * Math.PI * 2) / 12;
+      pCtx.beginPath();
+      pCtx.arc(cx + Math.cos(angle) * 23, cy + Math.sin(angle) * 23, 3, 0, Math.PI * 2);
+      pCtx.fill();
+    }
+  }
+
+  function startParticles(mode) {
+    const sCanvas = document.getElementById('particles-canvas');
+    const sCtx = sCanvas.getContext('2d');
+    sCanvas.width = window.innerWidth;
+    sCanvas.height = window.innerHeight;
+
+    const items = Array.from({ length: 70 }, () => ({
+      x: Math.random() * sCanvas.width,
+      y: Math.random() * sCanvas.height,
+      r: Math.random() * 4 + 2,
+      speed: Math.random() * 2 + 0.8
+    }));
+
+    function animate() {
+      if (!isPausedForReward) return;
+      sCtx.clearRect(0, 0, sCanvas.width, sCanvas.height);
+      items.forEach(f => {
+        sCtx.beginPath();
+        if (mode === 'snow') {
+          sCtx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+          sCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        } else if (mode === 'petals') {
+          sCtx.fillStyle = 'rgba(255, 77, 109, 0.75)';
+          sCtx.ellipse(f.x, f.y, f.r * 1.6, f.r, f.y * 0.02, 0, Math.PI * 2);
+        } else {
+          sCtx.fillStyle = 'rgba(255, 215, 100, 0.6)';
+          sCtx.arc(f.x, f.y, f.r * 0.8, 0, Math.PI * 2);
+        }
+        sCtx.fill();
+        f.y += f.speed;
+        f.x += Math.sin(f.y * 0.02) * 0.8;
+        if (f.y > sCanvas.height) { f.y = -5; f.x = Math.random() * sCanvas.width; }
+      });
+      requestAnimationFrame(animate);
+    }
+    animate();
+  }
+
+  loadLevel(0);
+  gameLoop();
+</script>
+</body>
+</html>
